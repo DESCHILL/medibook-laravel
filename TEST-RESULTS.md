@@ -12,4 +12,3 @@ XML và log gốc được lưu cục bộ trong `reports/test-results/`; không
 # Kiểm thử SQL bổ sung
 
 Schema `database/schema/01_create_auth.sql` đã áp dụng vào một CSDL SQL Server mới, riêng cho kiểm thử. Ngày 24/12/2026, `tests/integration/auth_sql_test.php` đạt 5/5 bước: schema, đăng ký, email trùng, đăng nhập/đổi vai trò và thu hồi phiên. Dữ liệu là giả; chưa kiểm tra cạnh tranh đồng thời hoặc CI trên GitHub.
-
