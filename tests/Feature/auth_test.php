@@ -109,4 +109,44 @@ final class auth_test extends TestCase
         $this->expectException(\App\Services\auth_error::class);
         $this->service->authenticate('broken.token.value');
     }
+
+    public function test_expired_wrong_audience_wrong_algorithm_and_wrong_signature_are_rejected(): void
+    {
+        $secret = 'test_only_secret_with_more_than_32_bytes';
+        $claims = ['sub' => '1', 'jti' => 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'iss' => 'medibook', 'aud' => 'medibook_web', 'exp' => time() + 3600];
+        $tokens = [
+            \Firebase\JWT\JWT::encode(array_replace($claims, ['exp' => time() - 10]), $secret, 'HS256'),
+            \Firebase\JWT\JWT::encode(array_replace($claims, ['aud' => 'other']), $secret, 'HS256'),
+            \Firebase\JWT\JWT::encode($claims, str_repeat('x', 48), 'HS384'),
+            \Firebase\JWT\JWT::encode($claims, 'other_secret_with_more_than_32_bytes', 'HS256'),
+        ];
+        foreach ($tokens as $token) {
+            try {
+                $this->service->authenticate($token);
+                self::fail('Token không hợp lệ phải bị từ chối.');
+            } catch (\App\Services\auth_error $error) {
+                self::assertSame(401, $error->status);
+                self::assertSame('UNAUTHENTICATED', $error->error_code);
+            }
+        }
+    }
+
+    public function test_unknown_account_and_wrong_password_have_identical_errors(): void
+    {
+        $this->service->register(['ho_ten' => 'Nguyễn An', 'email' => 'an@example.test', 'mat_khau' => 'MatKhau123!']);
+        $responses = [];
+        foreach ([
+            ['email' => 'an@example.test', 'mat_khau' => 'WrongPassword!'],
+            ['email' => 'nobody@example.test', 'mat_khau' => 'WrongPassword!'],
+        ] as $credentials) {
+            try {
+                $this->service->login($credentials);
+                self::fail('Đăng nhập sai phải bị từ chối.');
+            } catch (\App\Services\auth_error $error) {
+                $responses[] = [$error->status, $error->error_code, $error->getMessage()];
+            }
+        }
+        self::assertSame($responses[0], $responses[1]);
+        self::assertSame(401, $responses[0][0]);
+    }
 }
