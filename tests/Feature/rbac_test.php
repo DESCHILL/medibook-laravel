@@ -36,6 +36,12 @@ final class rbac_test extends TestCase
             ->middleware([authenticate_request::class, require_permissions::class]);
         Route::get('/test-role', fn () => response()->json(['allowed' => true]))
             ->middleware([authenticate_request::class, require_roles::class.':ADMIN']);
+        Route::get('/test-unknown-role', fn () => response()->json(['allowed' => true]))
+            ->middleware([authenticate_request::class, require_roles::class.':UNKNOWN']);
+        Route::get('/test-guard-alone', fn () => response()->json(['allowed' => true]))
+            ->middleware(require_permissions::class.':admin:manage');
+        Route::get('/test-all-permissions', fn () => response()->json(['allowed' => true]))
+            ->middleware([authenticate_request::class, require_permissions::class.':admin:manage,schedule:manage']);
     }
 
     private function token(): string
@@ -73,6 +79,12 @@ final class rbac_test extends TestCase
         $this->withHeader('Authorization', 'Bearer '.$this->token())->getJson('/test-empty-permissions')->assertStatus(403);
         $this->repository->role = 'UNKNOWN';
         $this->withHeader('Authorization', 'Bearer '.$this->token())->getJson('/test-role')->assertStatus(403);
+        $this->withHeader('Authorization', 'Bearer '.$this->token())->getJson('/test-unknown-role')->assertStatus(403);
+        $this->getJson('/test-guard-alone')->assertStatus(401);
+        $this->repository->role = 'ADMIN';
+        $this->withHeader('Authorization', 'Bearer '.$this->token())->getJson('/test-all-permissions')->assertOk();
+        $this->repository->role = 'BAC_SI';
+        $this->withHeader('Authorization', 'Bearer '.$this->token())->getJson('/test-all-permissions')->assertStatus(403);
     }
 
     public function test_session_account_status_and_role_are_rechecked_on_each_request(): void
